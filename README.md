@@ -2,7 +2,7 @@
 > KEDA escala los procesadores de 1 a 20 réplicas (1 por usuario pendiente, hasta ese máximo).
 > Las secciones siguientes que mencionan 2 réplicas o un objetivo de 100 mensajes describen la PC2 y deben actualizarse.
 
-# PC2 - Procesamiento de ventas con página web y elasticidad automática
+# Proyecto Final - Procesamiento de ventas con página web y elasticidad automática
 
 Curso: Servicios Cloud (100000SI97) - Docente: Ing. Jorge Fuentes Pinto - Periodo: 2026 ciclo 2
 
