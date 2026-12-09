@@ -295,3 +295,27 @@ powercfg /change standby-timeout-ac 15 # restaurar suspensión si no se hizo
 
 - KEDA: https://keda.sh/docs/ (ScaledObject specification, RabbitMQ Queue)
 - Kubernetes: https://kubernetes.io/docs/ (Horizontal Pod Autoscaling, Scheduling)
+
+---
+
+## Respaldo y restauración de PostgreSQL
+
+- `k8s/70-backup.yaml`: CronJob `backup-postgres` que cada 10 min (demo) hace `pg_dump` comprimido en un volumen aparte (`backups`) y conserva los 5 últimos. Se despliega con `kubectl apply -f k8s/`.
+- `restauracion/80-restore.yaml`: Job que restaura el último respaldo. Está fuera de `k8s/` a propósito para no ejecutarse solo, porque reemplaza los datos actuales.
+
+```powershell
+# Respaldo inmediato sin esperar al cron
+kubectl create job respaldo-manual --from=cronjob/backup-postgres -n ventas
+kubectl logs -n ventas job/respaldo-manual
+kubectl delete job respaldo-manual -n ventas
+
+# Prueba de desastre: borrar datos y restaurar
+kubectl exec -n ventas deploy/postgres -- psql -U ventas_user -d ventasdb -c "SELECT count(*) FROM ventas;"
+kubectl exec -n ventas deploy/postgres -- psql -U ventas_user -d ventasdb -c "TRUNCATE ventas;"
+kubectl delete job restaurar-postgres -n ventas --ignore-not-found
+kubectl apply -f restauracion/80-restore.yaml
+kubectl logs -n ventas job/restaurar-postgres
+kubectl exec -n ventas deploy/postgres -- psql -U ventas_user -d ventasdb -c "SELECT count(*) FROM ventas;"
+```
+
+Pausen el generador antes de restaurar. El volumen de respaldos está en el mismo disco que la base de datos: protege de borrados o corrupción, no de perder la laptop.

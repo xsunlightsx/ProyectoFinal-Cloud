@@ -1,0 +1,57 @@
+# Respaldo automático de PostgreSQL: pg_dump comprimido cada 10 min (demo; en producción: diario).
+# Se guardan los 5 últimos en un volumen aparte del de la base de datos.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+  namespace: ventas
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-postgres
+  namespace: ventas
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: pg-dump
+              image: postgres:16
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-credenciales
+                      key: POSTGRES_PASSWORD
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -e
+                  ARCHIVO=/backup/ventasdb-$(date +%Y%m%d-%H%M%S).sql.gz
+                  # primero a un .sql y luego se comprime: si pg_dump falla, el job falla (sin pipe)
+                  pg_dump --clean --if-exists -h postgres -U ventas_user ventasdb -f "$ARCHIVO.sql.tmp"
+                  gzip -c "$ARCHIVO.sql.tmp" > "$ARCHIVO.tmp"
+                  rm -f "$ARCHIVO.sql.tmp"
+                  mv "$ARCHIVO.tmp" "$ARCHIVO"
+                  ls -t /backup/*.sql.gz | tail -n +6 | xargs -r rm -f
+                  echo "Backup creado:"
+                  ls -lh /backup
+              volumeMounts:
+                - name: datos
+                  mountPath: /backup
+          volumes:
+            - name: datos
+              persistentVolumeClaim:
+                claimName: backups
