@@ -1,0 +1,39 @@
+# Restaura el ÚLTIMO respaldo. No está en k8s/ a propósito: solo se aplica a mano, porque
+# reemplaza los datos actuales (el dump lleva --clean). Uso:
+#   kubectl delete job restaurar-postgres -n ventas --ignore-not-found
+#   kubectl apply -f restauracion/80-restore.yaml
+#   kubectl logs -n ventas job/restaurar-postgres
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restaurar-postgres
+  namespace: ventas
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: restore
+          image: postgres:16
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credenciales
+                  key: POSTGRES_PASSWORD
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              ULTIMO=$(ls -t /backup/*.sql.gz | head -1)
+              echo "Restaurando desde: $ULTIMO"
+              gunzip -c "$ULTIMO" | psql -v ON_ERROR_STOP=1 -h postgres -U ventas_user -d ventasdb
+              echo "Restauración terminada"
+          volumeMounts:
+            - name: datos
+              mountPath: /backup
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: backups
