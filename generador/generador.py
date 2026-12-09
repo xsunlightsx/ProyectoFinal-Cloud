@@ -64,6 +64,8 @@ def perfil_actual(indice):
 
 
 def tasa_actual(e):
+    if e["modo"] == "rafaga":
+        return "máx."
     return perfil_actual(e["indice"])[1] if e["modo"] == "perfil" else e["tasa"]
 
 
@@ -71,7 +73,7 @@ def snapshot():
     with lock:
         e = dict(estado)
     e["tasa_actual"] = tasa_actual(e)
-    e["fase"] = perfil_actual(e["indice"])[0] if e["modo"] == "perfil" else "Manual"
+    e["fase"] = perfil_actual(e["indice"])[0] if e["modo"] == "perfil" else "Ráfaga" if e["modo"] == "rafaga" else "Manual"
     e["total"] = len(VENTAS)
     return e
 
@@ -129,7 +131,7 @@ def emisor():
                     if estado["indice"] >= len(VENTAS):
                         estado["estado"] = "finalizado"
                         log("Envío completo: 10 000 ventas confirmadas")
-                intervalo = 1.0 / tasa
+                intervalo = 0 if tasa == "máx." else 1.0 / tasa   # ráfaga: sin pausas
             else:                                  # reenvío de duplicados
                 with lock:
                     pos = estado["reenvio_pos"]
@@ -171,7 +173,7 @@ def r_estado():
 @app.post("/iniciar")
 def r_iniciar():
     datos = request.get_json(silent=True) or {}
-    modo = "perfil" if datos.get("modo") == "perfil" else "manual"
+    modo = datos.get("modo") if datos.get("modo") in ("perfil", "rafaga") else "manual"
     tasa = leer_tasa(datos.get("tasa"))
     with lock:
         if estado["estado"] == "pausado":
