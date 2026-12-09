@@ -4,7 +4,7 @@ metadata:
   name: web
   namespace: ventas
 spec:
-  replicas: 1
+  replicas: 2                      # alta disponibilidad: la web no guarda estado
   selector:
     matchLabels:
       app: web
