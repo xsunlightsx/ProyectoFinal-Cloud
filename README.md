@@ -1,3 +1,7 @@
+> **Versión proyecto final:** el botón "Entran 10 000 usuarios a la vez" envía todo de golpe (cada usuario hace una compra).
+> KEDA escala los procesadores de 1 a 20 réplicas (1 por usuario pendiente, hasta ese máximo).
+> Las secciones siguientes que mencionan 2 réplicas o un objetivo de 100 mensajes describen la PC2 y deben actualizarse.
+
 # PC2 - Procesamiento de ventas con página web y elasticidad automática
 
 Curso: Servicios Cloud (100000SI97) - Docente: Ing. Jorge Fuentes Pinto - Periodo: 2026 ciclo 2
@@ -135,9 +139,9 @@ kubectl get nodes
 
 **2. Construir las imágenes locales** (ajustar nombres a los de los Dockerfiles)
 ```powershell
-docker build -t ventas-generador:1.0 app/generador
-docker build -t ventas-procesador:1.0 app/procesador
-docker build -t ventas-web:1.0 app/web
+docker build -f generador/Dockerfile -t generador-ventas:1.0 .
+docker build -t procesador-ventas:1.0 procesador
+docker build -f web/Dockerfile -t web-ventas:1.0 .
 ```
 
 **3. Instalar KEDA**

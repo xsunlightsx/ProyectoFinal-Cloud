@@ -32,17 +32,22 @@ spec:
   scaleTargetRef:
     name: procesador            # el ÚNICO Deployment que escala
   minReplicaCount: 1
-  maxReplicaCount: 2
+  maxReplicaCount: 20           # límite según la laptop
+  pollingInterval: 5
   advanced:
     horizontalPodAutoscalerConfig:
       behavior:
         scaleUp:
           stabilizationWindowSeconds: 0     # subir en cuanto la cola lo pida
-        scaleDown:
-          stabilizationWindowSeconds: 120   # esperar 2 min con la cola baja antes de bajar a 1 pod
           policies:
             - type: Pods
-              value: 1
+              value: 20
+              periodSeconds: 15
+        scaleDown:
+          stabilizationWindowSeconds: 60    # esperar 1 min con la cola baja antes de reducir
+          policies:
+            - type: Pods
+              value: 19
               periodSeconds: 30
   triggers:
     - type: rabbitmq
@@ -50,6 +55,6 @@ spec:
         protocol: http
         queueName: ventas
         mode: QueueLength
-        value: "100"            # objetivo: 100 mensajes por réplica
+        value: "1"              # 1 réplica por cada usuario pendiente (hasta el máximo)
       authenticationRef:
         name: keda-rabbitmq-auth
